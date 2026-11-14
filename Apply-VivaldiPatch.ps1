@@ -165,7 +165,8 @@ function Get-NoFollowPlan {
         $act = [regex]::Escape($m.Groups['act'].Value)
 
         # ...which passes the destination workspace as workspaceId,
-        $mv = [regex]::Match($window, 'tabsPrivate\.move\(\{[^}]{0,300}?workspaceId:' + $ws + '\|\|0,')
+        #    (8.0-8.2: workspaceId:t||0,   8.3: workspaceId:t||"window",  - so the fallback value after || is not pinned)
+        $mv = [regex]::Match($window, 'tabsPrivate\.move\(\{[^}]{0,300}?workspaceId:' + $ws + '(?:\|\|[^,}]{1,16})?[,}]')
         # ...which looks at the pages left in the active workspace (gives us the PageStore alias),
         $gp = [regex]::Match($window, '(?<store>[\w$]+\.[\w$]+)\.getPages\(' + $win + ',\{workspaceId:' + $act + '\}\)\.size')
         # ...and which opens + activates a blank tab when that workspace is empty (gives us the PageActions alias).
@@ -192,9 +193,10 @@ function Get-NoFollowPlan {
     $c = $candidates[0]
 
     # The "which page gets activated when these pages go away" helper that Vivaldi's own moveToWindow uses:
-    #   function ne(e){return e.some((e=>e.active))?(0,p.yz)(e)?.id:void 0}
+    #   8.0-8.2: function ne(e){return e.some((e=>e.active))?(0,p.yz)(e)?.id:void 0}
+    #   8.3:     function se(e){return e.some(e=>e.active)?(0,p.yz)(e)?.id:void 0}     (no extra parentheses)
     $nextPattern = (
-        'function (?<fn>[\w$]+)\((?<a>[\w$]+)\)\{return \k<a>\.some\(\((?<b>[\w$]+)=>\k<b>\.active\)\)\?' +
+        'function (?<fn>[\w$]+)\((?<a>[\w$]+)\)\{return \k<a>\.some\(\(?(?<b>[\w$]+)=>\k<b>\.active\)?\)\?' +
         '\(0,(?<mod>[\w$]+)\.(?<exp>[\w$]+)\)\(\k<a>\)\?\.id:void 0\}'
     )
     $nm = [regex]::Matches($Text, $nextPattern)

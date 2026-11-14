@@ -50,6 +50,8 @@ Covered: tab context menu > Move > Workspace, the "Move Selected Tabs to Workspa
 Commands), and "Create Workspace With This Tab" when created in the background.
 Not covered: dragging tabs between workspaces in the Windows & Tabs panel (a different code path).
 Applies to Vivaldi 8.0 and newer; older builds do not have the behaviour, so the script reports "not applicable".
+Still needed in 8.3.4191.35: the follow logic is unchanged there, and Vivaldi even removed the menu handler's own
+"cycle to another tab after moving" helper, so staying put is not coming back by itself.
 
 ## Patch: `fullscreen-hint` - shorter (or no) "Press Escape key to exit fullscreen." popup
 
@@ -58,7 +60,7 @@ Applies to Vivaldi 8.0 and newer; older builds do not have the behaviour, so the
 **Fix.** The shared bubble component (`XU` in 8.2) gets an optional per-use duration. Only the fullscreen hint
 passes one (`-FullscreenHintMs`, default 1000, `0` = never shown). Toasts and the pointer-lock hint keep their
 4 seconds. Clicking the bubble still dismisses it at once, and hovering over it keeps it open.
-Applies to Vivaldi 7.8 and newer (checked on 7.8, 7.9, 8.0 and 8.2).
+Applies to Vivaldi 7.8 and newer (checked on 7.8, 7.9, 8.0, 8.2 and 8.3).
 
 Alternative without patching: enable `vivaldi://flags/#vivaldi-css-mods`, point Settings > Appearance > Custom UI
 Modifications at a folder and put `#browser.fullscreen .overlayinfobubble { display: none !important; }` in a `.css`
@@ -79,10 +81,17 @@ The script found nothing and changed nothing for that patch. Vivaldi probably ch
 behaviour). The patterns live in the `Get-NoFollowPlan` / `Get-FullscreenHintPlan` functions at the top of
 `Apply-VivaldiPatch.ps1` and need updating for the new build.
 
+This has happened once so far: 8.3.4191.35 changed two small details of the minified code (the "no workspace" id in
+the move call went from `0` to `"window"`, and arrow functions lost their extra parentheses). The patterns now
+tolerate both. Expect the occasional drift like that; the script always fails safe (it changes nothing for a patch it
+cannot match exactly once), and `-Status` shows which patch is affected.
+
 ## Verify it works
 
-Behaviour inside a running Vivaldi has not been verified yet (the script was tested on copies of the 7.8 to 8.2
-bundles, including a check of the patched bubble component's timers). After applying and restarting:
+The script is tested on copies of the real 8.2 and 8.3 bundles (earlier also 7.8, 7.9 and 8.0), including running the
+patched `moveToWorkspace` function text against stubs (it activates a neighbour tab before the move, and leaves
+background-tab moves alone) and checking the patched bubble component's timers. That does not replace trying it in the
+live browser. After applying and restarting:
 
 - `no-follow`: in a workspace with at least two tabs, right-click the **active** tab > Move > pick another workspace.
   You should stay in the current workspace with another tab active; the moved tab is in the other workspace. Also try
